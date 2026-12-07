@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # No prose
 
+Outside Cursor, first read `~/.agents/pstack/skills/pstack-harness/SKILL.md` in full. It maps the Cursor tools, model slugs, and paths below to Claude Code and Codex. Read and list transcripts with `~/.agents/pstack/port/transcripts.py` (`current`, `list`, `dump`), which covers both harnesses.
+
 Audit unstructured agent-facing text in scope, replace enforceable rules with executable code, types, lints, or tests, and keep only prose that proves its value under blinded ablation.
 
 Scope defaults to the repository root, or to the directories and files the caller names.

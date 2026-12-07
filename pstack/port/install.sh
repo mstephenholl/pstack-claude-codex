@@ -33,6 +33,7 @@ SKILLS=(
   maintain-formal-verification-skill
   maintain-verification-skill
   no-comments
+  no-prose
   poteto-mode
   pstack-tdd
   pstack-teach

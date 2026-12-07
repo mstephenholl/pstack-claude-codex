@@ -10,7 +10,7 @@ The skill text is upstream's. Each ported skill carries one extra line that poin
 - `git`, `python3`, and `gh`.
 - Optional: Claude Code, logged in, if you want Codex panels to seat Claude models. See [Using Claude Code and Codex together](#using-claude-code-and-codex-together).
 - Optional: `bun` for the Babysit helper script, and `tmux` for `control-cli`.
-- Optional, for `statechart`: Bun 1.1.5 or later, Node 22.18 to 22.x, Node 23.6 or later, or Deno 2.0 or later to run it, and `mise` to install TLC and Java on its first run. With `TLA2TOOLS` set to a `tla2tools.jar`, it uses that jar and the `java` on your `PATH` (or `JAVA`) instead.
+- Optional, for `statechart`: Bun 1.1.5 or later, Node 22.18 to 22.x, Node 23.6 or later, or Deno 2.0 or later to run it, and `mise` to install TLC and Java on its first TLA+ run, and Lean `v4.34.1` on its first Lean 4 run. With `TLA2TOOLS` set to a `tla2tools.jar`, it uses that jar and the `java` on your `PATH` (or `JAVA`) instead. For Lean 4, it uses the toolchain in `LEAN_SYSROOT`, or `lean` and `lake` on your `PATH`, before `mise`. A `lean` on your `PATH` at another version stops the run, so set `LEAN_SYSROOT` to a `v4.34.1` toolchain then.
 
 ## Set up
 
@@ -74,13 +74,14 @@ For anything that needs rigor, start with `poteto-mode`. It matches the task to 
 | | `maintain-verification-skill` | Keeping that skill accurate as the app changes. |
 | | `create-formal-verification-skill` | A project skill that formally verifies one property where a bug costs the most and tests reach the least, such as a race, a retry, or a state machine. |
 | | `maintain-formal-verification-skill` | Keeping that skill true to the code after the code changes, and telling drift in the model from a bug in the code. |
-| | `statechart` | A TLA+ model checked with TLC and drawn as a Mermaid statechart of what the user sees, with each state that breaks a rule marked and the shortest path to each one. |
+| | `statechart` | A TLA+ model checked with TLC and drawn as a Mermaid statechart of what the user sees, with each state that breaks a rule marked and the shortest path to each one. Or a Lean 4 proof drawn as plain-English lemma and proof charts, with each unproven gap, failing step, and custom axiom marked. |
 | | `control-ui`, `control-cli` | Driving a browser or Electron UI, or a CLI or TUI, to capture evidence. |
 | | `show-me-your-work` | A decision log for long or unattended runs. |
 | | `benchmark-checklist` | Vetting a performance number before you report or act on it. |
 | Improve your setup | `reflect` | Turning lessons from a session into skill edits. |
 | | `automate-me` | A personal `<name>-mode` skill drafted from how you work. |
 | | `correct` | Making the mistakes agents keep repeating in your repo impossible, starting with architecture and types. |
+| | `no-prose` | Cutting the docs, rules, and skills agents read: claims a check can enforce become code, types, lints, or tests, and the prose left over stays only if a blinded eval shows it helps. |
 | | `setup-pstack` | Models and reasoning budget. |
 | Principles | `principle-*` | 24 engineering principles that `poteto-mode` reads as needed. You can also invoke them directly. |
 

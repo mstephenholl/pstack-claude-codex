@@ -16,6 +16,10 @@ DETECTED = {
     "claude": {"cli": True, "models": {m: ALL for m in ("opus", "sonnet", "haiku", "fable")}},
     "codex": {"cli": True, "models": {"gpt-6-astra": ALL, "gpt-6.1-sol": ["low", "medium"]}},
 }
+PLUGIN_ON = {"enabledPlugins": {"pstack@cursor-plugins": True}}
+MARKETPLACE = {"source": "github", "repo": "cursor/plugins"}
+PLUGIN_CURRENT = {"command": "update", "outcome": "ok", "plugin": "pstack@cursor-plugins", "scope": "user", "message": "pstack is already at the latest version (0.15.51).", "updateOutcome": "up_to_date", "oldVersion": "0.15.51", "newVersion": "0.15.51"}
+PLUGIN_UPDATED = {**PLUGIN_CURRENT, "message": "Updated pstack from 0.15.48 to 0.15.51.", "updateOutcome": "updated", "oldVersion": "0.15.48"}
 
 
 def git(cwd, *args):
@@ -485,6 +489,120 @@ class ReleaseTest(Env):
         self.pstack("update", script=script)
         self.assertEqual(git(clone, "rev-parse", "--abbrev-ref", "HEAD").strip(), "main")
         self.assertEqual(git(clone, "log", "-1", "--format=%s").strip(), "unreleased work")
+
+    def claude_plugin_setup(self, settings, stdout, code=0):
+        """A clone with a fake claude first on PATH, which logs its arguments and prints stdout. Returns the clone's script."""
+        fakebin = os.path.join(self.tmp, "fakebin")
+        os.makedirs(fakebin, exist_ok=True)
+        self.claude_log = os.path.join(self.tmp, "claude.log")
+        fake = os.path.join(fakebin, "claude")
+        with open(fake, "w") as f:
+            f.write(f"#!/bin/sh\necho \"$*\" >> '{self.claude_log}'\ncat <<'EOF'\n{stdout}\nEOF\nexit {code}\n")
+        os.chmod(fake, 0o755)
+        self.env["PATH"] = fakebin + os.pathsep + self.env["PATH"]
+        self.settings = os.path.join(self.home, ".claude", "settings.json")
+        os.makedirs(os.path.dirname(self.settings), exist_ok=True)
+        with open(self.settings, "w") as f:
+            json.dump(settings, f, indent=2)
+            f.write("\n")
+        clone = os.path.join(self.tmp, "clone")
+        script = os.path.join(clone, "pstack", "port", "pstack")
+        if not os.path.exists(clone):
+            git(self.tmp, "clone", "-q", self.remote, clone)
+            self.pstack("install", script=script)
+        return script
+
+    def claude_calls(self):
+        if not os.path.exists(self.claude_log):
+            return []
+        with open(self.claude_log) as f:
+            return f.read().splitlines()
+
+    def settings_bytes(self):
+        with open(self.settings, "rb") as f:
+            return f.read()
+
+    def test_update_updates_claude_codes_pstack_plugin_and_approves_nothing(self):
+        script = self.claude_plugin_setup(PLUGIN_ON, json.dumps(PLUGIN_UPDATED))
+        out = self.pstack("update", script=script).stdout
+        self.assertIn("Claude Code's pstack plugin 0.15.48 -> 0.15.51.", out)
+        self.assertIn("/reload-plugins", out)
+        self.assertEqual(self.claude_calls(), ["plugin update --json --scope user pstack@cursor-plugins"])
+
+    def test_update_says_when_claude_codes_pstack_plugin_is_current(self):
+        script = self.claude_plugin_setup(PLUGIN_ON, json.dumps(PLUGIN_CURRENT))
+        self.assertIn("Claude Code's pstack plugin 0.15.51 is current.", self.pstack("update", script=script).stdout)
+
+    def test_update_reads_the_result_line_after_other_claude_output(self):
+        script = self.claude_plugin_setup(PLUGIN_ON, "Checking for updates for plugin \"pstack@cursor-plugins\"\n" + json.dumps(PLUGIN_UPDATED))
+        self.assertIn("Claude Code's pstack plugin 0.15.48 -> 0.15.51.", self.pstack("update", script=script).stdout)
+
+    @unittest.skipIf(os.geteuid() == 0, "root ignores directory permissions")
+    def test_update_warns_and_still_updates_when_it_cannot_write_claude_settings(self):
+        script = self.claude_plugin_setup({**PLUGIN_ON, "extraKnownMarketplaces": {"cursor-plugins": {"source": MARKETPLACE}}}, json.dumps(PLUGIN_CURRENT))
+        before = self.settings_bytes()
+        settings_dir = os.path.dirname(self.settings)
+        os.chmod(settings_dir, 0o555)
+        try:
+            out = self.pstack("update", script=script).stdout
+        finally:
+            os.chmod(settings_dir, 0o755)
+        self.assertIn("warn: could not turn on Claude Code auto-update", out)
+        self.assertIn("Claude Code's pstack plugin 0.15.51 is current.", out)
+        self.assertEqual(self.settings_bytes(), before)
+
+    def test_a_failed_claude_code_plugin_update_warns_and_leaves_the_exit_code_alone(self):
+        failed = {"command": "update", "outcome": "error", "message": "Could not reach the marketplace."}
+        cases = [
+            (1, json.dumps(failed), "Could not reach the marketplace"),
+            (1, "not json", "claude exited with status 1"),
+            (0, "not json", "unreadable output"),
+            (0, json.dumps({**PLUGIN_CURRENT, "refreshFailed": True, "message": "Marketplace fetch failed."}), "Marketplace fetch failed"),
+            (0, json.dumps({**PLUGIN_CURRENT, "updateOutcome": "skipped", "message": "Skipped: pinned."}), "Skipped: pinned"),
+        ]
+        for code, stdout, reason in cases:
+            with self.subTest(code=code, stdout=stdout):
+                script = self.claude_plugin_setup(PLUGIN_ON, stdout, code)
+                out = self.pstack("update", script=script).stdout
+                self.assertIn(f"warn: could not update Claude Code's pstack plugin: {reason}. Run claude plugin update pstack@cursor-plugins yourself.", out)
+
+    def test_update_leaves_claude_code_alone_while_pstack_is_not_enabled_there(self):
+        script = self.claude_plugin_setup({"enabledPlugins": {"pstack@cursor-plugins": False}, "extraKnownMarketplaces": {"cursor-plugins": {"source": MARKETPLACE}}}, json.dumps(PLUGIN_UPDATED))
+        before = self.settings_bytes()
+        out = self.pstack("update", script=script).stdout
+        self.assertEqual(self.claude_calls(), [])
+        self.assertEqual(self.settings_bytes(), before)
+        self.assertNotIn("Claude Code's pstack plugin", out)
+        self.assertNotIn("auto-update", out)
+
+    def test_update_turns_on_auto_update_for_the_marketplace_once(self):
+        settings = {**PLUGIN_ON, "model": "opus", "extraKnownMarketplaces": {"cursor-plugins": {"source": MARKETPLACE}, "other": {"source": MARKETPLACE, "autoUpdate": False}}}
+        script = self.claude_plugin_setup(settings, json.dumps(PLUGIN_CURRENT))
+        os.chmod(self.settings, 0o640)
+        out = self.pstack("update", script=script).stdout
+        self.assertIn("turned on Claude Code auto-update for the cursor-plugins marketplace", out)
+        expected = json.loads(json.dumps(settings))
+        expected["extraKnownMarketplaces"]["cursor-plugins"]["autoUpdate"] = True
+        self.assertEqual(self.settings_bytes(), (json.dumps(expected, indent=2) + "\n").encode())
+        self.assertEqual(os.stat(self.settings).st_mode & 0o777, 0o640)
+        self.assertEqual(os.listdir(os.path.dirname(self.settings)), ["settings.json"])
+        written = self.settings_bytes()
+        self.assertNotIn("turned on", self.pstack("update", script=script).stdout)
+        self.assertEqual(self.settings_bytes(), written)
+
+    def test_update_keeps_auto_update_off_when_you_turned_it_off(self):
+        script = self.claude_plugin_setup({**PLUGIN_ON, "extraKnownMarketplaces": {"cursor-plugins": {"source": MARKETPLACE, "autoUpdate": False}}}, json.dumps(PLUGIN_CURRENT))
+        before = self.settings_bytes()
+        out = self.pstack("update", script=script).stdout
+        self.assertEqual(self.settings_bytes(), before)
+        self.assertNotIn("auto-update", out)
+
+    def test_update_points_to_the_plugin_menu_when_the_marketplace_has_no_settings_entry(self):
+        script = self.claude_plugin_setup({**PLUGIN_ON, "extraKnownMarketplaces": {"other": {"source": MARKETPLACE}}}, json.dumps(PLUGIN_CURRENT))
+        before = self.settings_bytes()
+        out = self.pstack("update", script=script).stdout
+        self.assertEqual(self.settings_bytes(), before)
+        self.assertIn("run /plugin, open Marketplaces, select cursor-plugins, and choose Enable auto-update", out)
 
 
 if __name__ == "__main__":

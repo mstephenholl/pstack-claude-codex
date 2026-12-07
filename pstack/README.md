@@ -33,7 +33,7 @@ To install from a clone you manage yourself, clone the repository anywhere outsi
 | `pstack install [--codex] [--claude] [--claude-read-rules]` | Links the skills, and puts `pstack` on your PATH. It remembers which harnesses you chose. With no flags and no saved choice, it installs for Codex. `--claude` installs this fork into Claude Code as well, which most people should not need. See [Installing this fork into Claude Code](#installing-this-fork-into-claude-code). |
 | `pstack configure` | Chooses models, the reasoning budget, foreign seats, and whether PRs open as drafts. `--dry-run --json` previews without writing. |
 | `pstack doctor` | Checks links, the models file against the models you have, and optional tools. |
-| `pstack update [--head]` | Moves an install to the newest release, or fast-forwards a clone that tracks a branch, then reinstalls and runs `doctor`. `--head` switches a release install to the branch tip. |
+| `pstack update [--head]` | Moves an install to the newest release, or fast-forwards a clone that tracks a branch, then reinstalls, updates Claude Code's pstack plugin, and runs `doctor`. `--head` switches a release install to the branch tip. |
 | `pstack uninstall [--purge]` | Removes every link and generated agent, and the `pstack` command. `--purge` also deletes the models file, and the clone if the bootstrap created it. |
 | `pstack status` | Shows the version, clone, harnesses, and models file. |
 
@@ -102,7 +102,7 @@ Run pstack from two sources, one per harness:
 | **Install** | `/plugin marketplace add cursor/plugins`, then `/plugin install pstack@cursor-plugins` | The bootstrap one-liner in [Set up](#set-up) |
 | **Run a skill** | `/pstack:poteto-mode` | `$pstack:poteto-mode` |
 | **Models** | `/pstack:setup-pstack` writes `~/.claude/rules/pstack-models.md` | `pstack configure` writes `~/.agents/pstack-models.md` |
-| **Update** | `claude plugin update pstack@cursor-plugins`, or turn on auto-update. See **Updates** below. | `pstack update` |
+| **Update** | `claude plugin update pstack@cursor-plugins`, or `pstack update`. See **Updates** below. | `pstack update` |
 | **Maintained by** | Upstream, the same day a skill changes | This fork, through a daily sync with upstream |
 
 The two installs do not share anything, so set them up in either order. The bootstrap installs this fork for Codex only, even with Claude Code on your PATH, so you never get two copies of the skills in Claude Code.
@@ -111,7 +111,7 @@ Some things work differently across the two:
 
 - **Mixed panels run from Codex.** Turn on foreign seats in `pstack configure`, and Codex panels seat Claude through `claude -p` next to OpenAI models. Codex asks for escalation the first time, because `claude` runs outside its sandbox. Upstream's Claude Code plugin runs any non-Claude role on the session's own model, so a panel in Claude Code seats only Claude models.
 - **Two models files.** Each harness reads its own, so a change in one does not reach the other. Rerun the setup in the harness you want to change.
-- **Updates.** Claude Code leaves auto-update off for third-party marketplaces, so upstream's plugin stays on the version you installed. To turn it on, run `/plugin`, open **Marketplaces**, select `cursor-plugins`, and choose **Enable auto-update**. To update once, run `claude plugin update pstack@cursor-plugins` and restart Claude Code. `pstack update` updates only the Codex install.
+- **Updates.** Claude Code leaves auto-update off for third-party marketplaces. Once `pstack@cursor-plugins` is enabled in `~/.claude/settings.json`, `pstack update` also updates upstream's plugin, and turns on Claude Code's auto-update for `cursor-plugins` unless you've turned it off. If `settings.json` has no entry for the marketplace, it tells you how to enable auto-update yourself. To change it by hand, run `/plugin`, open **Marketplaces**, select `cursor-plugins`, and toggle auto-update. To update without `pstack update`, run `claude plugin update pstack@cursor-plugins` and restart Claude Code.
 - **Session history.** In Codex, `recall`, `reflect`, `automate-me`, and `show-me-your-work` read both your Codex and Claude Code sessions through `port/transcripts.py`. In Claude Code, upstream's plugin reads only that workspace's Claude Code sessions.
 - **Team-kit skills.** This fork ships `deslop`, `control-ui`, and `control-cli` for Codex. Upstream's Claude Code plugin does not include them, though some `poteto-mode` playbooks call them.
 - **Skill names.** Upstream's plugin keeps upstream's `tdd` and `teach`, as `/pstack:tdd` and `/pstack:teach`. In Codex they are `pstack-tdd` and `pstack-teach`.
@@ -141,7 +141,7 @@ Earlier releases of this fork also installed into Claude Code. To switch Claude 
 
 ## Update and uninstall
 
-`pstack update` moves to the newest release, or fast-forwards a clone that tracks a branch, and reinstalls. `pstack uninstall` removes everything the install set up, and `--purge` also removes your models file and the managed clone. The [releases page](https://github.com/mstephenholl/pstack-claude-codex/releases) lists them.
+`pstack update` moves to the newest release, or fast-forwards a clone that tracks a branch, reinstalls, and updates Claude Code's pstack plugin. `pstack uninstall` removes everything the install set up, and `--purge` also removes your models file and the managed clone. The [releases page](https://github.com/mstephenholl/pstack-claude-codex/releases) lists them.
 
 Maintainers pull upstream pstack changes with `pstack/port/merge-upstream.py`, which a daily workflow also runs. [`port/README.md`](port/README.md) covers that, porting a new skill, CI, releases, and the smoke test.
 

@@ -533,6 +533,24 @@ class ReleaseTest(Env):
         script = self.claude_plugin_setup(PLUGIN_ON, json.dumps(PLUGIN_CURRENT))
         self.assertIn("Claude Code's pstack plugin 0.15.51 is current.", self.pstack("update", script=script).stdout)
 
+    def test_update_reads_the_result_line_after_other_claude_output(self):
+        script = self.claude_plugin_setup(PLUGIN_ON, "Checking for updates for plugin \"pstack@cursor-plugins\"\n" + json.dumps(PLUGIN_UPDATED))
+        self.assertIn("Claude Code's pstack plugin 0.15.48 -> 0.15.51.", self.pstack("update", script=script).stdout)
+
+    @unittest.skipIf(os.geteuid() == 0, "root ignores directory permissions")
+    def test_update_warns_and_still_updates_when_it_cannot_write_claude_settings(self):
+        script = self.claude_plugin_setup({**PLUGIN_ON, "extraKnownMarketplaces": {"cursor-plugins": {"source": MARKETPLACE}}}, json.dumps(PLUGIN_CURRENT))
+        before = self.settings_bytes()
+        settings_dir = os.path.dirname(self.settings)
+        os.chmod(settings_dir, 0o555)
+        try:
+            out = self.pstack("update", script=script).stdout
+        finally:
+            os.chmod(settings_dir, 0o755)
+        self.assertIn("warn: could not turn on Claude Code auto-update", out)
+        self.assertIn("Claude Code's pstack plugin 0.15.51 is current.", out)
+        self.assertEqual(self.settings_bytes(), before)
+
     def test_a_failed_claude_code_plugin_update_warns_and_leaves_the_exit_code_alone(self):
         failed = {"command": "update", "outcome": "error", "message": "Could not reach the marketplace."}
         cases = [

@@ -700,7 +700,11 @@ def turn_on_claude_auto_update():
         print("To have Claude Code keep pstack current, run /plugin, open Marketplaces, select cursor-plugins, and choose Enable auto-update.")
     elif isinstance(entry, dict) and "autoUpdate" not in entry:
         entry["autoUpdate"] = True
-        write_claude_settings(settings)
+        try:
+            write_claude_settings(settings)
+        except OSError as e:
+            print(f"warn: could not turn on Claude Code auto-update: {e.strerror or e}. Run /plugin, open Marketplaces, select cursor-plugins, and choose Enable auto-update.")
+            return
         print("turned on Claude Code auto-update for the cursor-plugins marketplace")
 
 
@@ -709,9 +713,8 @@ def plugin_update_warning(reason):
 
 
 def plugin_update_line(returncode, stdout):
-    """The line to print for what `claude plugin update --json` returned."""
     try:
-        result = json.loads(stdout)
+        result = json.loads(([line for line in stdout.splitlines() if line.strip()] or [""])[-1])
     except ValueError:
         result = None
     result = result if isinstance(result, dict) else {}
@@ -726,7 +729,7 @@ def plugin_update_line(returncode, stdout):
 
 
 def update_claude_plugin():
-    """Keeps Claude Code's pstack plugin current. No -y: approving a command a marketplace declares is the user's call."""
+    """No -y: approving a command a marketplace declares is the user's call."""
     if not has_upstream_plugin():
         return
     turn_on_claude_auto_update()
